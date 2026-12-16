@@ -2,6 +2,7 @@
 import { h } from '../components/dom.js';
 import { glyph, habitIcon } from '../components/glyphs.js';
 import { blankDraft, openEditor } from './editor.js';
+import { chooseBackup } from './backup.js';
 import * as state from '../state.js';
 import { describeSchedule } from '../utils/schedule.js';
 
@@ -72,7 +73,8 @@ export function openTemplates({ firstRun = false } = {}) {
         h('p', { class: 'muted' }, 'Tap to include or skip. Use the pen to change one first.')),
       list),
     h('footer', { class: 'page-foot' }, add,
-      h('button', { class: 'btn btn-quiet', type: 'button', onclick: finish }, firstRun ? 'Start with none' : 'Cancel')));
+      h('button', { class: 'btn btn-quiet', type: 'button', onclick: finish }, firstRun ? 'Start with none' : 'Cancel'),
+      firstRun && h('button', { class: 'btn btn-quiet', type: 'button', onclick: () => chooseBackup(finish) }, 'Restore from a backup')));
   draw();
   document.getElementById('layers').append(page);
 }

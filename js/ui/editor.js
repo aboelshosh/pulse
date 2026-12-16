@@ -7,10 +7,9 @@ import { changeDates, changeProblem, choices, field, group, readNumber, schedule
 import { confirmSheet } from '../components/confirm.js';
 import { showToast } from '../components/toast.js';
 import * as state from '../state.js';
+import { COLOURS, PATTERNS } from '../utils/options.js';
 import { activeOn, sameSchedule } from '../utils/schedule.js';
 
-export const COLOURS = ['cyan', 'blue', 'violet', 'magenta', 'coral', 'amber', 'lime', 'mint'];
-const PATTERNS = ['grid', 'dots', 'hex', 'scanlines', 'radial', 'topo'];
 const PATTERN_NAMES = { grid: 'Grid', dots: 'Dots', hex: 'Hex', scanlines: 'Scanlines', radial: 'Radial pulse', topo: 'Topographic' };
 
 export const blankDraft = () => ({

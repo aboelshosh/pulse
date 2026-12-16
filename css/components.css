@@ -479,3 +479,73 @@ select.field {
 .sessions th { text-align: left; font-weight: 500; }
 .sessions tbody th, .sessions td { padding-top: var(--s3); }
 .sessions td { font-size: 18px; font-weight: 600; }
+
+/* ---------- backup */
+.reminder { display: grid; gap: var(--s2); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.reminder .row-2 { margin-top: var(--s2); }
+.summary { display: grid; gap: 4px; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-m); }
+.summary h3 { margin: 0 0 4px; }
+.summary p { overflow-wrap: anywhere; }
+
+/* ---------- install guide */
+.guide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  padding: calc(var(--safe-top) + var(--s5)) var(--s5) calc(var(--safe-bottom) + var(--s5));
+}
+.guide h1 { font-size: 28px; margin-top: 6px; }
+.g-phone {
+  position: relative;
+  justify-self: center;
+  width: 176px;
+  height: 252px;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: 28px;
+  background: #080C16;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 14%, transparent);
+  font: 500 10px/1.2 var(--display);
+}
+.g-scene { position: absolute; inset: 0; opacity: 0; transition: opacity var(--slow) ease-out; }
+.g-scene.is-on { opacity: 1; }
+.g-line { display: block; height: 7px; border-radius: 4px; background: var(--surface-strong); }
+.g-page { display: grid; gap: 10px; padding: 30px 18px; }
+.g-bar { position: absolute; left: 10px; right: 10px; bottom: 14px; display: flex; gap: 8px; }
+.g-address { flex: 1; height: 28px; border-radius: 14px; background: var(--surface-strong); }
+.g-dots { display: grid; place-items: center; width: 34px; height: 28px; border-radius: 14px; background: var(--surface-strong); color: var(--accent); }
+.g-menu { position: absolute; right: 10px; bottom: 52px; width: 112px; display: grid; gap: 9px; padding: 8px 8px 12px; border-radius: 12px; background: #172034; }
+.g-hit { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 8px; color: var(--accent); border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.g-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 160px; overflow: hidden; border-radius: 16px 16px 0 0; background: #172034; }
+.g-scroll { display: grid; gap: 14px; padding: 18px 14px; }
+.g-form { display: grid; gap: 18px; padding: 30px 12px; }
+.g-form-head { display: flex; justify-content: space-between; color: var(--text-dim); }
+.g-app { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.g-app img { width: 40px; border-radius: 10px; }
+.g-toggle { justify-content: space-between; }
+.g-switch { position: relative; width: 28px; height: 17px; border-radius: 9px; background: var(--accent); }
+.g-switch::before { content: ''; position: absolute; top: 2px; left: 13px; width: 13px; height: 13px; border-radius: 50%; background: var(--on-colour); }
+.g-home { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 34px 14px; }
+.g-home i, .g-home img { width: 100%; aspect-ratio: 1; border-radius: 8px; background: var(--surface-strong); }
+
+.is-on .g-tap { animation: g-tap 1.1s ease-out 0.5s 2; }
+.is-on .g-pop { animation: g-pop 0.35s var(--ease) 1.5s backwards; }
+.is-on .g-scroll { animation: g-scroll 0.9s var(--ease) 0.3s backwards; }
+.is-on .g-switch { animation: g-track 0.3s ease-out 1s backwards; }
+.is-on .g-switch::before { animation: g-knob 0.3s ease-out 1s backwards; }
+@keyframes g-tap { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 80%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+@keyframes g-pop { from { opacity: 0; transform: translateY(12px) scale(0.92); } }
+@keyframes g-scroll { from { transform: translateY(56px); } }
+@keyframes g-track { from { background: var(--text-dim); } }
+@keyframes g-knob { from { left: 2px; } }
+
+.g-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.g-step { width: 100%; min-height: 48px; display: flex; align-items: center; gap: var(--s3); padding: 6px 10px; text-align: left; border-radius: var(--r-s); border: 1px solid transparent; color: var(--text); font-size: 15px; line-height: 1.35; }
+.g-step[aria-current] { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.g-step b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); }
+.g-step[aria-current] b { background: var(--accent); color: var(--on-colour); }
+.g-step small { display: block; font-size: 13px; color: var(--text-dim); }
+.g-note { font-size: 13px; color: var(--text-dim); }
+.g-continue { justify-self: center; min-height: 44px; color: var(--text-dim); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }

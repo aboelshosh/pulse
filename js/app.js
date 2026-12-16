@@ -7,6 +7,8 @@ import { renderToday } from './ui/today.js';
 import { renderOverview } from './ui/overview.js';
 import { renderHabits } from './ui/habits.js';
 import { renderDetail } from './ui/detail.js';
+import { requestProtection } from './ui/backup.js';
+import { showInstallGuide } from './ui/install-guide.js';
 import { renderSettings } from './ui/settings.js';
 import { openTemplates } from './ui/templates.js';
 
@@ -69,9 +71,11 @@ async function start() {
   state.on('settings', applySettings);
   state.on('habits', () => { if (current.id === 'today') go('today'); else applyColour(); });
   state.on('day', () => { if (current.id !== 'settings') go(current.id, current.params); });
+  state.on('replaced', () => { applySettings(); go('today'); });
   state.on('error', () => showToast('That change couldn’t be saved. Close and reopen Pulse, then try again.', { ms: 12000 }));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) state.refreshDay(); });
   setInterval(state.refreshDay, 30000);
+  requestProtection();
 }
 
 // ---------------------------------------------------------------- updates
@@ -112,5 +116,11 @@ async function watchForUpdates() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
 }
 
-start();
+// Opened from the Home Screen icon? Safari keeps separate data for its own tabs,
+// so logging there by mistake would split your history in two.
+const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const CONTINUE = 'pulse-continue-in-browser'; // remembered until the tab closes
+
+if (installed || sessionStorage.getItem(CONTINUE)) start();
+else showInstallGuide(app, () => { sessionStorage.setItem(CONTINUE, '1'); start(); });
 watchForUpdates().catch((err) => console.warn('Offline support is unavailable', err));

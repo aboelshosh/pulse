@@ -3,6 +3,7 @@ import * as D from './dates.js';
 import * as S from './schedule.js';
 import * as X from './export-notes.js';
 import { migrate } from '../db.js';
+import * as B from './backup.js';
 
 const results = [];
 function test(name, fn) {
@@ -203,6 +204,13 @@ export function runTests() {
     equal(S.weekTotals(habit([[weekly(2), '2026-06-01']]), log('2026-06-01', '2026-06-02', '2026-06-03'), '2026-06-04'),
       { done: 2, planned: 2 });
   });
+  test('Weekly ring: 4 times a week shows 4, even when the habit began mid-week', () => {
+    for (const start of ['2026-06-01', '2026-06-03', '2026-06-07']) {
+      equal(S.weekTotals(habit([[weekly(4), start]]), log(start), '2026-06-07'), { done: 1, planned: 4 }, start);
+    }
+    const changed = habit([[WED_FRI, '2026-06-01'], [weekly(4), '2026-06-04']]); // Wed, then 4 days at 4x
+    equal(S.weekTotals(changed, log(), '2026-06-04'), { done: 0, planned: 3 }, 'changed mid-week:');
+  });
   test('Best and worst day of the week', () => {
     const h = habit([[WED_FRI, '2026-06-01']]);
     const e = log('2026-06-03', '2026-06-10', '2026-06-12');
@@ -260,6 +268,71 @@ export function runTests() {
     const h = { name: 'Training', type: 'check', unit: '' };
     equal(X.notesCsv(h, list), '\uFEFF"Date","Value","Session","Note"\r\n"01/06/2026","1","Upper","Bench"\r\n"02/06/2026","1","",""\r\n');
     equal(X.notesText(h, list, '2026-06-01', '2026-06-02').includes('01/06/2026 (Upper)'), true);
+  });
+
+  // ---- backup and restore
+
+  const full = () => ({
+    settings: { id: 'app', accent: 'lime', motion: 'reduce', timezone: 'Australia/Perth', lastExportDate: '2026-06-01',
+      reminderHiddenUntil: null, setupDone: true, schemaVersion: 2 },
+    habits: [{ id: 'a', name: 'Training', label: '', icon: '🏋️', colour: 'coral', pattern: 'hex', type: 'check', unit: '',
+      promptForNote: true, variants: ['Upper', 'Lower'],
+      scheduleHistory: [{ schedule: weekly(4), target: 1, effectiveFrom: '2026-06-01' },
+        { schedule: WED_FRI, target: 1, effectiveFrom: '2026-06-10', effectiveTo: '2026-06-20' }],
+      createdAt: 5, archived: false, sortOrder: 0 }],
+    entries: [{ id: 'a:2026-06-01', habitId: 'a', date: '2026-06-01', value: 1, timestamp: 9, note: 'PB, "easy"\nnext: 80kg', variant: 'Upper' }],
+  });
+  const refused = (change) => {
+    const raw = JSON.parse(B.backupText(full(), '2026-06-30'));
+    change(raw);
+    try { B.readBackup(JSON.stringify(raw)); return false; } catch (err) { return err.message; }
+  };
+  test('A backup restores exactly what was saved', () => {
+    const out = B.readBackup(B.backupText(full(), '2026-06-30'));
+    equal(out.habits, full().habits);
+    equal(out.entries, full().entries);
+    equal([out.settings.accent, out.settings.motion, out.settings.timezone, out.settings.lastExportDate],
+      ['lime', 'reduce', 'Australia/Perth', '2026-06-30']);
+  });
+  test('Files that are not backups are refused', () => {
+    for (const bad of ['', 'hello', '{}', '[]', 'null', '{"format":"other"}']) {
+      let message = '';
+      try { B.readBackup(bad); } catch (err) { message = err.message; }
+      equal(message.startsWith('That isn’t a Pulse backup'), true, bad);
+    }
+  });
+  test('Damaged backups are refused', () => {
+    const broken = [
+      (r) => { delete r.entries; }, (r) => { r.habits[0].name = ''; }, (r) => { r.habits[0].type = 'x'; },
+      (r) => { r.habits[0].scheduleHistory = []; }, (r) => { r.habits[0].scheduleHistory[0].target = 0; },
+      (r) => { r.habits[0].scheduleHistory[0].schedule = { kind: 'weekly', times: 9 }; },
+      (r) => { r.habits[0].scheduleHistory[0].effectiveFrom = '2026-02-31'; },
+      (r) => { r.entries[0].date = '01/06/2026'; }, (r) => { r.entries[0].value = '1'; },
+      (r) => { r.entries[0].habitId = 'gone'; }, (r) => { r.entries.push(r.entries[0]); },
+      (r) => { r.habits.push(r.habits[0]); }, (r) => { delete r.settings.schemaVersion; },
+    ];
+    broken.forEach((change, i) => equal(String(refused(change)).includes('damaged'), true, `case ${i}:`));
+    equal(refused((r) => { r.settings.schemaVersion = 99; }), 'This data was made by a newer version of Pulse.');
+  });
+  test('An older backup is upgraded, and unknown looks fall back safely', () => {
+    const raw = JSON.parse(B.backupText(full(), '2026-06-30'));
+    raw.settings.schemaVersion = 1;
+    raw.settings.timezone = 'Mars/Olympus';
+    delete raw.habits[0].variants;
+    raw.habits[0].colour = 'red;background:url(x)';
+    const out = B.readBackup(JSON.stringify(raw));
+    equal([out.habits[0].variants, out.habits[0].colour, out.settings.timezone, out.settings.schemaVersion],
+      [['Upper', 'Lower'], 'cyan', 'Australia/Sydney', 2]);
+  });
+  test('The backup reminder appears after 30 days, and Later hides it', () => {
+    const s = { timezone: 'Australia/Sydney', lastExportDate: '2026-06-01', reminderHiddenUntil: null };
+    const list = [{ createdAt: Date.parse('2026-05-01T02:00:00Z') }];
+    equal(B.backupDue(s, list, '2026-06-30'), false, '29 days:');
+    equal(B.backupDue(s, list, '2026-07-01'), true, '30 days:');
+    equal(B.backupDue({ ...s, reminderHiddenUntil: '2026-07-08' }, list, '2026-07-07'), false, 'hidden:');
+    equal(B.backupDue({ ...s, reminderHiddenUntil: '2026-07-08' }, list, '2026-07-08'), true, 'back again:');
+    equal(B.backupDue({ ...s, lastExportDate: null }, list, '2026-05-31'), true, 'never backed up:');
+    equal(B.backupDue({ ...s, lastExportDate: null }, [], '2026-07-01'), false, 'no habits:');
   });
 
   return results;

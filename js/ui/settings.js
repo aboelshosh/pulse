@@ -1,6 +1,7 @@
 import { h } from '../components/dom.js';
-import { COLOURS } from './editor.js';
+import { dataCard } from './backup.js';
 import * as state from '../state.js';
+import { COLOURS } from '../utils/options.js';
 
 export function renderSettings(root) {
   const settings = state.getSettings();
@@ -32,9 +33,7 @@ export function renderSettings(root) {
         select('s-zone', settings.timezone, ordered.map((z) => [z, z.replaceAll('_', ' ')]),
           (timezone) => state.updateSettings({ timezone })),
         h('p', { class: 'hint' }, 'Decides when a new day starts, even while you travel.'))),
-    h('section', { class: 'card glass stack' },
-      h('p', { class: 'label' }, 'Your data'),
-      h('p', { class: 'muted' }, 'Everything you log stays on this device. Backup and restore arrive in Stage 3, so until then treat this as a trial: iOS can clear web app storage.')),
+    dataCard(),
     h('p', { class: 'version muted' }, 'App version ', version));
 
   // The service worker's cache name holds the version, so this shows what is

@@ -15,12 +15,13 @@ export const DEFAULT_SETTINGS = {
   motion: 'system', // 'system' | 'reduce' | 'full'
   timezone: 'Australia/Sydney',
   lastExportDate: null,
+  reminderHiddenUntil: null, // set by Later on the backup reminder
   setupDone: false,
   schemaVersion: SCHEMA_VERSION,
 };
 
 // MIGRATIONS[n] turns version n data into version n + 1. Each receives and
-// returns { habits, entries, settings }. Backups use the same path in Stage 3.
+// returns { habits, entries, settings }. Restored backups take the same path.
 const MIGRATIONS = {
   // Version 2 added session types. The Training habit from the starter list
   // gets Upper and Lower; days already logged stay as they are.
@@ -116,6 +117,14 @@ export async function loadAll() {
 
 export const putHabits = (habits) => run(['habits'], 'readwrite', (tx) => {
   habits.forEach((h) => tx.objectStore('habits').put(h));
+});
+
+/** Swaps everything for a restored backup. If any part fails, none of it happens. */
+export const replaceAll = ({ habits, entries, settings }) => run(['habits', 'entries', 'settings'], 'readwrite', (tx) => {
+  for (const store of ['habits', 'entries', 'settings']) tx.objectStore(store).clear();
+  habits.forEach((h) => tx.objectStore('habits').put(h));
+  entries.forEach((e) => tx.objectStore('entries').put(e));
+  tx.objectStore('settings').put(settings);
 });
 
 /** Deletes a habit and everything logged against it, all or nothing. */

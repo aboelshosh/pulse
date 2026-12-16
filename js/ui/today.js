@@ -7,6 +7,7 @@ import { onPress } from '../components/press.js';
 import { showToast } from '../components/toast.js';
 import { openNumberPad } from '../components/number-pad.js';
 import { openNote } from '../components/note-sheet.js';
+import { backupReminder } from './backup.js';
 import * as state from '../state.js';
 import { DAY_LONG, weekdayOf, formatDMY } from '../utils/dates.js';
 import { dayStatus, describeSchedule, activeOn, isComplete, nextVariant, progressOf, targetOn } from '../utils/schedule.js';
@@ -45,6 +46,7 @@ export function renderToday(root, { go }) {
         h('h1', {}, 'Today'),
         summaryText),
       due.length > 0 && summaryRing.el),
+    backupReminder() || '',
     due.length > 0 && h('div', { class: 'list' }, due.map(row)) || '',
     weekDone.length > 0 && h('section', {},
       h('h2', { class: 'label section' }, 'Done for the week'),

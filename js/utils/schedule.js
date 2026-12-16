@@ -266,7 +266,13 @@ export function weekTotals(habit, entries, date) {
       done += complete ? 1 : 0;
     }
   }
-  // Part weeks are scaled down, the same way buildPeriods() does it.
+  // One "times a week" goal all week: show that goal in full, even if the habit
+  // only began on Wednesday, so this always agrees with the Today screen.
+  if (weekly.size === 1 && planned === 0) {
+    const [[times, part]] = weekly;
+    return { done: Math.min(times, part.done), planned: times };
+  }
+  // The schedule changed mid-week, so each part is scaled to the days it covers.
   for (const [times, part] of weekly) {
     const needed = Math.floor((times * part.days) / 7);
     planned += needed;

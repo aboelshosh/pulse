@@ -8,7 +8,7 @@
 // The full update flow is described in js/app.js, above watchForUpdates().
 // Habit data lives in IndexedDB and is never touched here.
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CACHE = `pulse-v${VERSION}`;
 
 const FILES = [
@@ -43,18 +43,22 @@ const FILES = [
   'js/components/toast.js',
   'js/db.js',
   'js/state.js',
+  'js/ui/backup.js',
   'js/ui/day-sheet.js',
   'js/ui/detail.js',
   'js/ui/editor.js',
   'js/ui/export-sheet.js',
   'js/ui/habits.js',
+  'js/ui/install-guide.js',
   'js/ui/overview.js',
   'js/ui/schedule-sheet.js',
   'js/ui/settings.js',
   'js/ui/templates.js',
   'js/ui/today.js',
+  'js/utils/backup.js',
   'js/utils/dates.js',
   'js/utils/export-notes.js',
+  'js/utils/options.js',
   'js/utils/schedule.js',
   'js/utils/tests.js',
 ];

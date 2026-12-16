@@ -5,7 +5,8 @@
 // saved. Anything can listen with on(), which is where a future feature such
 // as notifications could hook in.
 //
-// Events: 'entry' { habitId, date }, 'habits', 'settings', 'day', 'error'
+// Events: 'entry' { habitId, date }, 'habits', 'settings', 'day', 'error',
+// and 'replaced' when a backup has been restored
 
 import * as db from './db.js';
 import { todayISO } from './utils/dates.js';
@@ -31,8 +32,9 @@ const save = (promise) => promise.catch((err) => {
 
 // ---------------------------------------------------------------- reading
 
-export async function load() {
-  const data = await db.loadAll();
+export const load = async () => use(await db.loadAll());
+
+function use(data) {
   habits = data.habits;
   settings = data.settings;
   entriesByHabit = new Map();
@@ -52,6 +54,24 @@ export function entriesFor(habitId) {
   return entriesByHabit.get(habitId);
 }
 export const getEntry = (habitId, date) => entriesFor(habitId).get(date);
+
+/** Everything, in the shape a backup needs. */
+export const snapshot = () => ({
+  habits, settings, entries: [...entriesByHabit.values()].flatMap((byDate) => [...byDate.values()]),
+});
+
+/** Replaces everything. Storage goes first, so a failure changes nothing. */
+export async function replaceAll(data) {
+  const previous = snapshot();
+  const swap = async ({ habits: h, entries, settings: s }) => {
+    const next = { habits: h, entries, settings: s };
+    await db.replaceAll(next);
+    use(next);
+    emit('replaced');
+  };
+  await swap(data);
+  return { undo: () => save(swap(previous)) };
+}
 
 /** Call when the app wakes up: moves on to the new day if midnight passed. */
 export function refreshDay() {
