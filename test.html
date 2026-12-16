@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <title>Pulse tests</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <style>
+    body { background: #05070D; color: #EAF1FC; font: 16px/1.5 system-ui; max-width: 680px; margin: 0 auto; padding: 24px 16px; }
+    li { margin: 8px 0; } ul { list-style: none; padding: 0; } .bad { color: #FF8080; }
+  </style>
+</head>
+<body>
+  <h1 id="summary">Running…</h1>
+  <ul id="results"></ul>
+  <script type="module">
+    import { runTests } from './js/utils/tests.js';
+    const results = runTests();
+    const passed = results.filter((r) => r.ok).length;
+    document.getElementById('summary').textContent = `${passed} of ${results.length} tests passed`;
+    document.getElementById('results').append(...results.map((r) => {
+      const li = document.createElement('li');
+      li.textContent = r.ok ? `Pass: ${r.name}` : `FAIL: ${r.name}. ${r.message}`;
+      if (!r.ok) li.className = 'bad';
+      return li;
+    }));
+  </script>
+</body>
+</html>

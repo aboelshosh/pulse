@@ -1,0 +1,82 @@
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  /* Stops the whole page bouncing. Only .scroll areas move. */
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  position: fixed;
+  inset: 0;
+  font: 400 16px/1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+h1, h2, p { margin: 0; }
+h1 { font: 600 32px/1.1 var(--display); letter-spacing: -0.02em; }
+h2 { font: 600 19px/1.25 var(--display); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; touch-action: manipulation; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.num { font-family: var(--display); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-dim); }
+.label {
+  font: 500 11px/1.3 var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.hint { font-size: 13px; color: var(--text-dim); }
+
+/* Faint dot grid with a soft glow behind the content */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(90% 46% at 50% 12%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%),
+    radial-gradient(circle, rgb(160 190 235 / 0.1) 0.8px, transparent 1.1px) 0 0 / 22px 22px;
+}
+
+#app { position: fixed; inset: 0; height: 100dvh; max-width: 560px; margin: 0 auto; }
+.scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.scroll::-webkit-scrollbar { display: none; }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--safe-top) + var(--s4)) var(--s4) calc(var(--tab-space) + var(--s6));
+  animation: screen-in var(--mid) var(--ease);
+  /* Content fades out before it reaches the clock and battery. */
+  mask-image: linear-gradient(transparent calc(var(--safe-top) * 0.7), #000 calc(var(--safe-top) + 10px));
+  -webkit-mask-image: linear-gradient(transparent calc(var(--safe-top) * 0.7), #000 calc(var(--safe-top) + 10px));
+}
+
+@keyframes screen-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(40px); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes ripple { from { opacity: 0.9; transform: scale(0.9); } to { opacity: 0; transform: scale(2.1); } }
+
+/* Reduced motion: colours and rings still change, they just don't travel. */
+[data-motion='reduce'] *, [data-motion='reduce'] *::before, [data-motion='reduce'] *::after {
+  animation-duration: 1ms !important;
+  transition-duration: 1ms !important;
+}
+[data-motion='reduce'] .ring-ripple { display: none; }

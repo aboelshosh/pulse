@@ -1,0 +1,72 @@
+/* Every colour, size and corner radius in Pulse. Change the look here. */
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('../fonts/SpaceGrotesk.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* Surfaces */
+  --bg: #05070D;
+  --surface: rgb(148 180 230 / 0.055);
+  --surface-strong: rgb(148 180 230 / 0.11);
+  --sheet: rgb(13 18 30 / 0.9);
+  --line: rgb(160 190 235 / 0.13);
+  --line-strong: rgb(160 190 235 / 0.28);
+  --scrim: rgb(2 4 8 / 0.66);
+
+  /* Text: each is at least 4.5:1 on every surface above (WCAG AA) */
+  --text: #EAF1FC;
+  --text-dim: #9DAEC8;
+  --on-colour: #05070D;
+  --danger: #FF8080;
+
+  /* Neon palette */
+  --c-cyan: #2FE6FF;
+  --c-blue: #6FA8FF;
+  --c-violet: #B08CFF;
+  --c-magenta: #FF6BD6;
+  --c-coral: #FF8168;
+  --c-amber: #FFC24A;
+  --c-lime: #B6F34A;
+  --c-mint: #4DF0B4;
+  --accent: var(--c-cyan);
+
+  /* Spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 36px;
+
+  /* Corners */
+  --r-s: 10px;
+  --r-m: 14px;
+  --r-l: 16px;
+  --r-full: 999px;
+
+  /* Type */
+  --display: 'Space Grotesk', system-ui, sans-serif;
+  --body: 'Inter', system-ui, sans-serif;
+
+  /* Motion */
+  --fast: 150ms;
+  --mid: 220ms;
+  --slow: 300ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* The iPhone's notch and home indicator */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tab-height: 60px;
+  --tab-gap: max(var(--safe-bottom), 12px);
+  --tab-space: calc(var(--tab-height) + var(--tab-gap));
+}
