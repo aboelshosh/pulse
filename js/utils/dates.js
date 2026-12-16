@@ -41,3 +41,28 @@ export function weekDates(iso) {
 
 /** 2026-12-15 -> 15/12/2026 */
 export const formatDMY = (iso) => iso.split('-').reverse().join('/');
+
+// ---------------------------------------------------------------- months
+
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+  'August', 'September', 'October', 'November', 'December'];
+
+/** The first of the month containing this date. */
+export const startOfMonth = (iso) => `${iso.slice(0, 8)}01`;
+
+/** The first of the month n months away from this date's month. */
+export function addMonths(iso, n) {
+  const [y, m] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10);
+}
+
+/** Every date in the month, with nulls in front so column one is a Monday. */
+export function monthCells(iso) {
+  const first = startOfMonth(iso);
+  const cells = Array(weekdayOf(first)).fill(null);
+  for (let d = first; d.slice(0, 7) === first.slice(0, 7); d = addDays(d, 1)) cells.push(d);
+  return cells;
+}
+
+/** 2026-12-15 -> December 2026 */
+export const formatMonth = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;

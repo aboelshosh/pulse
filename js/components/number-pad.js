@@ -6,7 +6,7 @@ import { openSheet } from './sheet.js';
  * Quick amounts log straight away (two taps in total). Typed numbers can be
  * added to the day's total or replace it, which is how mistakes are fixed.
  */
-export function openNumberPad({ habit, current, target, onSubmit }) {
+export function openNumberPad({ habit, current, target, onSubmit, onProgress }) {
   const presets = habit.type === 'duration' ? [15, 30, 60] : [2, 5, 10];
   let typed = '';
   const display = h('output', { class: 'pad-display' });
@@ -35,7 +35,9 @@ export function openNumberPad({ habit, current, target, onSubmit }) {
       setBtn.addEventListener('click', () => finish(Number(typed)));
       draw();
       return h('div', { class: 'stack pad' },
-        h('p', { class: 'label' }, `Today ${current} of ${target} ${habit.unit}`),
+        h('div', { class: 'card-head' },
+          h('p', { class: 'label' }, `Today ${current} of ${target} ${habit.unit}`),
+          h('button', { class: 'link-btn', type: 'button', onclick: () => { close(); onProgress(); } }, 'View progress')),
         h('div', { class: 'pad-presets' }, presets.map((n) => h('button', {
           class: 'btn btn-tint', type: 'button', onclick: () => finish(current + n),
         }, `+${n}`))),

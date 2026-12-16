@@ -3,8 +3,11 @@
 
 const DB_NAME = 'pulse';
 
+// The layout of the stores themselves. Only raise this to add or change a store.
+const DB_VERSION = 1;
+
 // Raise this and add a step to MIGRATIONS whenever the shape of the data changes.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const DEFAULT_SETTINGS = {
   id: 'app',
@@ -18,7 +21,17 @@ export const DEFAULT_SETTINGS = {
 
 // MIGRATIONS[n] turns version n data into version n + 1. Each receives and
 // returns { habits, entries, settings }. Backups use the same path in Stage 3.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Version 2 added session types. The Training habit from the starter list
+  // gets Upper and Lower; days already logged stay as they are.
+  1: (data) => ({
+    ...data,
+    habits: data.habits.map((habit) => (
+      habit.type === 'check' && !habit.variants && habit.name.trim().toLowerCase() === 'training'
+        ? { ...habit, variants: ['Upper', 'Lower'] }
+        : habit)),
+  }),
+};
 
 export function migrate(data) {
   let version = data.settings.schemaVersion ?? 1;
@@ -35,7 +48,7 @@ let opening = null;
 
 function open() {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, SCHEMA_VERSION);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = (event) => {
       const db = request.result;
       if (event.oldVersion < 1) {

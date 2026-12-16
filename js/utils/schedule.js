@@ -214,3 +214,120 @@ export function completionRate(habit, entries, today, days) {
   }
   return { rate: expected ? done / expected : null, done, expected };
 }
+
+// ---------------------------------------------------------------- calendar
+
+export const startDate = (habit) => habit.scheduleHistory.map((s) => s.effectiveFrom).sort()[0];
+
+/**
+ * How one calendar day should look:
+ *   'future' | 'before' (habit hadn't started)
+ *   'done' | 'partial' (some progress, target not met)
+ *   'missed' | 'open' (due today, not done yet)
+ *   'off' (nothing was required: an unscheduled day, or an unlogged day under
+ *          an "X times per week" schedule, where no single day is ever missed)
+ */
+export function calendarState(habit, date, entry, today) {
+  if (date > today) return 'future';
+  const active = activeOn(habit, date);
+  if (!active) return 'before';
+  if (isComplete(habit, date, entry)) return 'done';
+  if (entry) return 'partial';
+  const { schedule } = active;
+  const required = schedule.kind === 'daily'
+    || (schedule.kind === 'weekdays' && schedule.days.includes(weekdayOf(date)));
+  if (!required) return 'off';
+  return date === today ? 'open' : 'missed';
+}
+
+// ---------------------------------------------------------------- overview
+
+/**
+ * Done and planned for the whole Monday-to-Sunday week containing `date`,
+ * including days still to come. Extra sessions beyond the plan don't count,
+ * so one busy habit can't cover for another in the combined ring.
+ */
+export function weekTotals(habit, entries, date) {
+  const weekly = new Map();
+  let done = 0;
+  let planned = 0;
+  for (const d of weekDates(date)) {
+    const active = activeOn(habit, d);
+    if (!active) continue;
+    const { schedule } = active;
+    const complete = isComplete(habit, d, entries.get(d));
+    if (schedule.kind === 'weekly') {
+      const part = weekly.get(schedule.times) ?? { days: 0, done: 0 };
+      part.days += 1;
+      part.done += complete ? 1 : 0;
+      weekly.set(schedule.times, part);
+    } else if (schedule.kind === 'daily' || schedule.days.includes(weekdayOf(d))) {
+      planned += 1;
+      done += complete ? 1 : 0;
+    }
+  }
+  // Part weeks are scaled down, the same way buildPeriods() does it.
+  for (const [times, part] of weekly) {
+    const needed = Math.floor((times * part.days) / 7);
+    planned += needed;
+    done += Math.min(needed, part.done);
+  }
+  return { done, planned };
+}
+
+/**
+ * Best and worst day of the week: { best: [0..6], worst: [0..6] }, or null
+ * when there isn't enough to go on. A weekday needs to have come up at least
+ * twice before it counts, so one lucky Monday isn't called a pattern.
+ *
+ * For "X times per week" habits every day is an equal chance, so this shows
+ * which days sessions usually land on.
+ */
+export function bestAndWorstDays(habit, entries, today) {
+  const stats = Array.from({ length: 7 }, () => ({ done: 0, total: 0 }));
+  for (let d = startDate(habit); d <= today; d = addDays(d, 1)) {
+    const active = activeOn(habit, d);
+    if (!active) continue;
+    const { schedule } = active;
+    if (schedule.kind === 'weekdays' && !schedule.days.includes(weekdayOf(d))) continue;
+    const complete = isComplete(habit, d, entries.get(d));
+    if (d === today && !complete) continue;
+    const day = stats[weekdayOf(d)];
+    day.total += 1;
+    day.done += complete ? 1 : 0;
+  }
+  const rated = stats.map((s, day) => ({ day, total: s.total, rate: s.done / s.total })).filter((s) => s.total >= 2);
+  if (rated.length < 2) return null;
+  const top = Math.max(...rated.map((r) => r.rate));
+  const bottom = Math.min(...rated.map((r) => r.rate));
+  if (top === bottom) return { best: [], worst: [] };
+  return {
+    best: rated.filter((r) => r.rate === top).map((r) => r.day),
+    worst: rated.filter((r) => r.rate === bottom).map((r) => r.day),
+  };
+}
+
+// ---------------------------------------------------------------- session types
+
+/** How often each session type was logged between two dates, inclusive. */
+export function variantCounts(habit, entries, from, to) {
+  const counts = Object.fromEntries(habit.variants.map((v) => [v, 0]));
+  for (const entry of entries.values()) {
+    if (entry.date >= from && entry.date <= to && entry.variant in counts) counts[entry.variant] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Which session type to suggest: the one done least so far this week. On a
+ * tie, the one that has gone longest without being done, so Upper and Lower
+ * take turns. Anything logged on `date` itself is ignored.
+ */
+export function nextVariant(habit, entries, date) {
+  const counts = variantCounts(habit, entries, startOfWeek(date), addDays(date, -1));
+  const lastDone = (variant) => [...entries.values()]
+    .filter((e) => e.variant === variant && e.date < date)
+    .reduce((latest, e) => (e.date > latest ? e.date : latest), '');
+  return [...habit.variants].sort((a, b) => counts[a] - counts[b]
+    || (lastDone(a) < lastDone(b) ? -1 : lastDone(a) > lastDone(b) ? 1 : 0))[0];
+}

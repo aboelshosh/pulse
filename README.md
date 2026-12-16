@@ -61,6 +61,31 @@ fully, and open it again.
 
 Updates replace the app's files only. Your habits and history are kept.
 
+## Finding your way around
+
+- **Log:** tap a habit on Today. For minutes, pick an amount. Hold a count habit
+  to type a number.
+- **Training:** tap **Upper** or **Lower** on its card. Both count towards the
+  weekly goal. Tap the other one to switch, or the same one to undo. Change the
+  types, or add them to another tick habit, under Edit > Session types.
+- **See a habit's progress:** tap it in Habits or Overview. From Today, hold a
+  tick habit, or tap **View progress** in the number pad.
+- **Fix a past day:** open the habit and tap the day in its calendar. Swipe the
+  calendar to change month.
+- **Temporary schedule:** open the habit, tap **Add change** and set an end date.
+  The usual schedule returns by itself the next day.
+- **Export notes:** open the habit and tap **Export notes**.
+
+## How the numbers work
+
+- Every past day is judged by the schedule and target in force on that day.
+- Today, or this week, only counts as missed once it's over.
+- "Times a week" habits count weeks, not days, in a streak. Moving a habit
+  between day-based and week-based schedules starts a new streak.
+- If a "times a week" habit starts partway through a week, that first week needs
+  fewer sessions.
+- Best and worst days appear once at least two weekdays have each come up twice.
+
 ## How the data is stored and how to back it up
 
 Everything is kept on the phone in IndexedDB, a small database built into the
@@ -69,8 +94,8 @@ browser. Nothing is sent anywhere, and it isn't synced to other devices.
 **Deleting the Home Screen icon deletes the data.** iOS can also clear web app
 storage by itself.
 
-There is **no backup yet**. Exporting to a file and restoring from it arrive in
-Stage 3. Until then, treat what you log as a trial.
+There is **no full backup yet**. Export notes saves one habit's log, but Pulse can't
+load it back in. Proper backup and restore arrive in Stage 3. Until then, treat what you log as a trial.
 
 ## How the code is organised
 
@@ -80,6 +105,7 @@ Stage 3. Until then, treat what you log as a trial.
 | `js/state.js` | Logging, undo and editing habits; tells screens what changed |
 | `js/utils/schedule.js` | Due days, streaks and completion rates |
 | `js/utils/dates.js` | Calendar maths |
+| `js/utils/export-notes.js` | Builds the notes text file and spreadsheet |
 | `js/ui/` | One file per screen |
 | `js/components/` | Rings, sheets, number pad, tab bar |
 | `css/tokens.css` | Every colour, size and corner radius |

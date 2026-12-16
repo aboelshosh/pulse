@@ -48,6 +48,7 @@ const UI = {
   note: 'M5 4h14v11l-5 5H5zM14 20v-5h5M8 9h8M8 13h4',
   grip: 'M5 9h14M5 15h14',
   erase: 'M9 6h12v12H9l-6-6zM13 10l4 4M17 10l-4 4',
+  share: 'M12 15V3M7.5 7.5L12 3l4.5 4.5M6 11H4v10h16V11h-2',
   today: GLYPHS.target,
   overview: 'M4 20V11M10 20V4M16 20v-7M21 20H2',
   habits: 'M4 6h.01M4 12h.01M4 18h.01M9 6h12M9 12h12M9 18h12',

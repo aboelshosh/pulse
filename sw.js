@@ -8,7 +8,7 @@
 // The full update flow is described in js/app.js, above watchForUpdates().
 // Habit data lives in IndexedDB and is never touched here.
 
-const VERSION = '1.0.0';
+const VERSION = '1.2.0';
 const CACHE = `pulse-v${VERSION}`;
 
 const FILES = [
@@ -27,26 +27,34 @@ const FILES = [
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'js/app.js',
-  'js/db.js',
-  'js/state.js',
+  'js/components/calendar.js',
   'js/components/confirm.js',
   'js/components/dom.js',
+  'js/components/form.js',
   'js/components/glyphs.js',
   'js/components/note-sheet.js',
   'js/components/number-pad.js',
   'js/components/press.js',
   'js/components/reorder.js',
   'js/components/ring.js',
+  'js/components/share.js',
   'js/components/sheet.js',
   'js/components/tab-bar.js',
   'js/components/toast.js',
+  'js/db.js',
+  'js/state.js',
+  'js/ui/day-sheet.js',
+  'js/ui/detail.js',
   'js/ui/editor.js',
+  'js/ui/export-sheet.js',
   'js/ui/habits.js',
   'js/ui/overview.js',
+  'js/ui/schedule-sheet.js',
   'js/ui/settings.js',
   'js/ui/templates.js',
   'js/ui/today.js',
   'js/utils/dates.js',
+  'js/utils/export-notes.js',
   'js/utils/schedule.js',
   'js/utils/tests.js',
 ];

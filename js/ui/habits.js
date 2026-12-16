@@ -1,19 +1,19 @@
 import { h } from '../components/dom.js';
 import { glyph, habitIcon } from '../components/glyphs.js';
 import { makeSortable } from '../components/reorder.js';
-import { blankDraft, editHabit, openEditor } from './editor.js';
+import { blankDraft, openEditor } from './editor.js';
 import { openTemplates } from './templates.js';
 import * as state from '../state.js';
 import { activeOn, describeSchedule } from '../utils/schedule.js';
 
-export function renderHabits(root) {
+export function renderHabits(root, { go }) {
   let focusId = null; // keeps keyboard focus on a handle after a redraw
 
   const row = (habit, sortable) => {
     const active = activeOn(habit, state.getToday()) ?? habit.scheduleHistory.at(-1);
     const details = [describeSchedule(active.schedule), habit.type !== 'check' && `${active.target} ${habit.unit}`];
     return h('div', { class: 'row glass', 'data-id': habit.id, style: `--hc:var(--c-${habit.colour})` },
-      h('button', { class: 'row-main', type: 'button', onclick: () => editHabit(habit) },
+      h('button', { class: 'row-main', type: 'button', onclick: () => go('detail', { habitId: habit.id }) },
         h('span', { class: 'icon-badge' }, habitIcon(habit.icon, 22)),
         h('span', { class: 'row-text' },
           h('span', { class: 'row-name' }, habit.name),

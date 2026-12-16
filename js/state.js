@@ -77,15 +77,17 @@ function writeEntry(habitId, date, entry) {
 
 /**
  * Sets the day's total. Zero removes the entry.
+ * extra can hold { variant }, the session type (such as Upper or Lower).
  * Returns { justCompleted, undo }, where undo() puts back exactly what was there.
  */
-export function setValue(habitId, date, value) {
+export function setValue(habitId, date, value, extra = {}) {
   const habit = getHabit(habitId);
   const previous = getEntry(habitId, date);
   // Rounding stops 0.1 + 0.2 showing as 0.30000000000000004.
   const clean = Math.max(0, Math.round(value * 100) / 100);
   const next = clean > 0 ? {
     ...previous,
+    ...extra,
     id: `${habitId}:${date}`, habitId, date, value: clean, timestamp: Date.now(),
   } : null;
   writeEntry(habitId, date, next);
@@ -97,6 +99,19 @@ export function setValue(habitId, date, value) {
 
 export function addValue(habitId, date, amount) {
   return setValue(habitId, date, (getEntry(habitId, date)?.value ?? 0) + amount);
+}
+
+/** Sets a day's total and note together, as the calendar's day sheet does. */
+export function saveDay(habitId, date, value, note, variant = null) {
+  const previous = getEntry(habitId, date);
+  const clean = Math.max(0, Math.round(value * 100) / 100);
+  const trimmed = note.trim();
+  writeEntry(habitId, date, clean > 0 ? {
+    id: `${habitId}:${date}`, habitId, date, value: clean, timestamp: Date.now(),
+    ...(trimmed ? { note: trimmed } : {}),
+    ...(variant ? { variant } : {}),
+  } : null);
+  return { undo: () => { if (getHabit(habitId)) writeEntry(habitId, date, previous); } };
 }
 
 export function setNote(habitId, date, text) {
@@ -141,6 +156,13 @@ export function updateHabit(id, fields, change) {
     ? addScheduleChange(habit.scheduleHistory, change, today)
     : habit.scheduleHistory;
   replaceHabit({ ...habit, ...fields, scheduleHistory });
+}
+
+/** Only a change that hasn't started can be removed, so the past is safe. */
+export function removeUpcomingChange(id, item) {
+  if (item.effectiveFrom <= today) return;
+  const habit = getHabit(id);
+  replaceHabit({ ...habit, scheduleHistory: habit.scheduleHistory.filter((x) => x !== item) });
 }
 
 export const setArchived = (id, archived) => replaceHabit({ ...getHabit(id), archived });

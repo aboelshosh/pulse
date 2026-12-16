@@ -8,7 +8,7 @@ import { describeSchedule } from '../utils/schedule.js';
 const WEEKDAYS = { kind: 'weekdays', days: [0, 1, 2, 3, 4] };
 const TEMPLATES = [
   { name: 'Site learning log', icon: 'glyph:helmet', colour: 'amber', pattern: 'grid', schedule: WEEKDAYS, promptForNote: true },
-  { name: 'Training', icon: 'glyph:dumbbell', colour: 'coral', pattern: 'hex', schedule: { kind: 'weekly', times: 4 } },
+  { name: 'Training', icon: 'glyph:dumbbell', colour: 'coral', pattern: 'hex', schedule: { kind: 'weekly', times: 4 }, variants: ['Upper', 'Lower'] },
   { name: 'Prayer', icon: 'glyph:candle', colour: 'violet', pattern: 'radial', schedule: { kind: 'daily' } },
   { name: 'Fasting', icon: 'glyph:leaf', colour: 'lime', pattern: 'topo', schedule: { kind: 'weekdays', days: [2, 4] } },
   { name: 'Study', icon: 'glyph:book', colour: 'cyan', pattern: 'dots', schedule: WEEKDAYS, type: 'duration', unit: 'min', target: 60 },
@@ -52,7 +52,7 @@ export function openTemplates({ firstRun = false } = {}) {
         h('span', { class: 'row-text' },
           h('span', { class: 'row-name' }, d.name),
           h('span', { class: 'row-sub' }, [describeSchedule(d.schedule),
-            d.type !== 'check' && `${d.target} ${d.unit}`, d.label].filter(Boolean).join(', ')))),
+            d.type !== 'check' && `${d.target} ${d.unit}`, d.variants.join(' / '), d.label].filter(Boolean).join(', ')))),
         h('button', {
           class: 'icon-btn', type: 'button', 'aria-label': `Edit ${d.name} before adding`,
           onclick: () => openEditor({

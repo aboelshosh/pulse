@@ -12,6 +12,9 @@
   font-display: swap;
 }
 
+/* Declaring --accent as a colour is what lets the browser animate it. */
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #2FE6FF; }
+
 :root {
   /* Surfaces */
   --bg: #05070D;

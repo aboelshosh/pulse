@@ -3,10 +3,10 @@
 // result to onSave.
 import { h } from '../components/dom.js';
 import { GLYPHS, glyph, habitIcon } from '../components/glyphs.js';
+import { changeDates, changeProblem, choices, field, group, readNumber, schedulePicker } from '../components/form.js';
 import { confirmSheet } from '../components/confirm.js';
 import { showToast } from '../components/toast.js';
 import * as state from '../state.js';
-import { DAY_SHORT, DAY_LONG } from '../utils/dates.js';
 import { activeOn, sameSchedule } from '../utils/schedule.js';
 
 export const COLOURS = ['cyan', 'blue', 'violet', 'magenta', 'coral', 'amber', 'lime', 'mint'];
@@ -15,7 +15,7 @@ const PATTERN_NAMES = { grid: 'Grid', dots: 'Dots', hex: 'Hex', scanlines: 'Scan
 
 export const blankDraft = () => ({
   name: '', label: '', icon: 'glyph:pulse', colour: 'cyan', pattern: 'grid',
-  type: 'check', unit: '', target: 1, promptForNote: false, schedule: { kind: 'daily' },
+  type: 'check', unit: '', target: 1, promptForNote: false, schedule: { kind: 'daily' }, variants: [],
 });
 
 /** Opens for an existing habit. */
@@ -34,11 +34,6 @@ export function openEditor({ heading, draft: initial, existing = null, saveLabel
   const draft = structuredClone(initial);
   const today = state.getToday();
   const hasEntries = existing && state.entriesFor(existing.id).size > 0;
-  // Remembered separately so switching schedule type and back loses nothing.
-  let days = draft.schedule.days ?? [0, 1, 2, 3, 4];
-  let times = draft.schedule.times ?? 3;
-  let from = today;
-  let until = '';
 
   const close = () => {
     page.classList.add('is-closing');
@@ -106,7 +101,16 @@ export function openEditor({ heading, draft: initial, existing = null, saveLabel
   });
   const unitField = field('Unit', unit);
   const targetFields = h('div', { class: 'row-2' }, field('Daily target', target), unitField);
+  const variants = h('input', {
+    class: 'field', id: 'f-variants', type: 'text', maxlength: 60, autocomplete: 'off',
+    value: (draft.variants ?? []).join(', '), placeholder: 'e.g. Upper, Lower',
+  });
+  const readVariants = () => (draft.type === 'check'
+    ? [...new Set(variants.value.split(',').map((v) => v.trim()).filter(Boolean))] : []);
+  const variantsField = h('div', { class: 'field-wrap' }, field('Session types (optional)', variants),
+    h('p', { class: 'hint' }, 'Separate with commas. You choose one each time you log, and they all count towards the same goal.'));
   const drawType = () => {
+    variantsField.hidden = draft.type !== 'check';
     targetFields.hidden = draft.type === 'check';
     unitField.hidden = draft.type === 'duration';
   };
@@ -122,58 +126,15 @@ export function openEditor({ heading, draft: initial, existing = null, saveLabel
       drawChange();
     },
   });
-  const readTarget = () => (draft.type === 'check' ? 1 : Number(target.value.replace(',', '.')));
+  const readTarget = () => (draft.type === 'check' ? 1 : readNumber(target));
 
-  // ---- schedule
-  const readSchedule = () => {
-    if (draft.schedule.kind === 'weekdays') return { kind: 'weekdays', days: [...days].sort() };
-    if (draft.schedule.kind === 'weekly') return { kind: 'weekly', times };
-    return { kind: 'daily' };
-  };
-  const scheduleDetail = h('div', {});
-  const drawSchedule = () => {
-    const { kind } = draft.schedule;
-    if (kind === 'daily') scheduleDetail.replaceChildren();
-    if (kind === 'weekdays') {
-      scheduleDetail.replaceChildren(h('div', { class: 'day-picker' }, DAY_SHORT.map((short, d) => h('button', {
-        type: 'button', class: 'day', 'aria-pressed': String(days.includes(d)), 'aria-label': DAY_LONG[d],
-        onclick: (e) => {
-          days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d];
-          e.currentTarget.setAttribute('aria-pressed', String(days.includes(d)));
-          drawChange();
-        },
-      }, short))));
-    }
-    if (kind === 'weekly') {
-      const out = h('output', { class: 'num' });
-      const set = (n) => { times = Math.max(1, Math.min(7, n)); out.textContent = times; drawChange(); };
-      out.textContent = times;
-      scheduleDetail.replaceChildren(h('div', { class: 'stepper' },
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fewer', onclick: () => set(times - 1) }, glyph('minus')),
-        h('span', {}, out, ' times a week'),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'More', onclick: () => set(times + 1) }, glyph('plus'))));
-    }
-  };
-  const kinds = choices({
-    cls: 'segmented', label: 'Schedule', options: ['daily', 'weekdays', 'weekly'], selected: () => draft.schedule.kind,
-    name: (id) => ({ daily: 'Every day', weekdays: 'Set days', weekly: 'Per week' })[id],
-    render: (id) => ({ daily: 'Every day', weekdays: 'Set days', weekly: 'Per week' })[id],
-    pick: (id) => { draft.schedule = { kind: id }; drawSchedule(); drawChange(); },
-  });
-
-  // ---- when an edited schedule or target applies from
+  // ---- schedule, and when an edit to it applies from
+  const picker = schedulePicker(draft.schedule, () => drawChange());
+  const dates = changeDates(today);
   const scheduleChanged = () => existing
-    && (!sameSchedule(readSchedule(), initial.schedule) || readTarget() !== initial.target);
-  const fromInput = h('input', {
-    class: 'field', id: 'f-from', type: 'date', min: today, value: from, oninput: () => { from = fromInput.value; },
-  });
-  const untilInput = h('input', {
-    class: 'field', id: 'f-until', type: 'date', min: today, oninput: () => { until = untilInput.value; },
-  });
+    && (!sameSchedule(picker.read(), initial.schedule) || readTarget() !== initial.target);
   const changeBox = h('div', { class: 'change-box', hidden: true },
-    h('p', { class: 'label' }, 'When this change applies'),
-    h('div', { class: 'row-2' }, field('From', fromInput), field('Until (optional)', untilInput)),
-    h('p', { class: 'hint' }, 'Past days keep their old schedule and target. With an end date, the previous ones return by themselves the next day.'));
+    h('p', { class: 'label' }, 'When this change applies'), dates.el);
   function drawChange() { changeBox.hidden = !scheduleChanged(); }
 
   // ---- saving
@@ -183,20 +144,17 @@ export function openEditor({ heading, draft: initial, existing = null, saveLabel
     error.scrollIntoView({ block: 'center' });
   };
   const submit = () => {
-    const schedule = readSchedule();
+    const schedule = picker.read();
     const goal = readTarget();
     if (!draft.name.trim()) return fail('Give the habit a name.');
-    if (!(goal > 0)) return fail('The daily target must be a number above zero.');
-    if (schedule.kind === 'weekdays' && !schedule.days.length) return fail('Pick at least one day.');
-    let change = null;
-    if (scheduleChanged()) {
-      if (!from || from < today) return fail('The change can start today or later.');
-      if (until && until < from) return fail('The end date must be on or after the start date.');
-      change = { schedule, target: goal, effectiveFrom: from, ...(until ? { effectiveTo: until } : {}) };
-    }
+    const sessionTypes = readVariants();
+    if (sessionTypes.length === 1 || sessionTypes.length > 4) return fail('Enter two to four session types, or leave that box empty.');
+    const change = scheduleChanged() ? { schedule, target: goal, ...dates.read() } : null;
+    const problem = changeProblem(change ?? { schedule, target: goal, effectiveFrom: today }, today);
+    if (problem) return fail(problem);
     onSave({
       name: draft.name.trim(), label: (draft.label ?? '').trim(), icon: draft.icon, colour: draft.colour,
-      pattern: draft.pattern, type: draft.type, promptForNote: draft.promptForNote,
+      pattern: draft.pattern, type: draft.type, variants: sessionTypes, promptForNote: draft.promptForNote,
       unit: draft.type === 'duration' ? 'min' : draft.type === 'count' ? draft.unit.trim() || 'times' : '',
       schedule, target: goal, ...(existing ? { change } : {}),
     });
@@ -222,8 +180,8 @@ export function openEditor({ heading, draft: initial, existing = null, saveLabel
         hasEntries
           ? h('p', { class: 'hint' }, `${{ check: 'Tick', count: 'Count', duration: 'Minutes' }[draft.type]}. The type is fixed once a habit has been logged.`)
           : types.el,
-        targetFields),
-      group('Schedule', kinds.el, scheduleDetail),
+        targetFields, variantsField),
+      group('Schedule', picker.el),
       changeBox,
       h('label', { class: 'switch-row' },
         h('span', {}, 'Ask for a note', h('small', {}, 'Opens a note straight after logging')), prompt),
@@ -252,21 +210,5 @@ export function openEditor({ heading, draft: initial, existing = null, saveLabel
 
   drawPreview();
   drawType();
-  drawSchedule();
   document.getElementById('layers').append(page);
-}
-
-// ---------------------------------------------------------------- small parts
-
-const field = (text, input) => h('div', { class: 'field-wrap' }, h('label', { class: 'label', for: input.id }, text), input);
-const group = (text, ...children) => h('section', { class: 'field-wrap' }, h('p', { class: 'label' }, text), ...children);
-
-/** A set of buttons where exactly one is selected. */
-function choices({ cls, label, options, selected, render, name, pick }) {
-  const buttons = options.map((id) => h('button', {
-    type: 'button', class: 'choice', 'aria-label': name(id), onclick: () => { pick(id); draw(); },
-  }, render(id)));
-  const draw = () => buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i] === selected())));
-  draw();
-  return { el: h('div', { class: cls, role: 'group', 'aria-label': label }, buttons), draw };
 }

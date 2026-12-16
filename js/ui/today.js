@@ -9,7 +9,7 @@ import { openNumberPad } from '../components/number-pad.js';
 import { openNote } from '../components/note-sheet.js';
 import * as state from '../state.js';
 import { DAY_LONG, weekdayOf, formatDMY } from '../utils/dates.js';
-import { dayStatus, describeSchedule, activeOn, isComplete, progressOf, targetOn } from '../utils/schedule.js';
+import { dayStatus, describeSchedule, activeOn, isComplete, nextVariant, progressOf, targetOn } from '../utils/schedule.js';
 
 export function renderToday(root, { go }) {
   const today = state.getToday();
@@ -33,7 +33,7 @@ export function renderToday(root, { go }) {
 
   const rows = new Map();
   const row = (habit) => {
-    const item = createRow(habit, today, statusOf);
+    const item = createRow(habit, today, statusOf, go);
     rows.set(habit.id, item);
     return item.el;
   };
@@ -70,7 +70,7 @@ function emptyState(habitCount, go) {
     !habitCount && h('button', { class: 'btn btn-primary', type: 'button', onclick: () => go('habits') }, 'Add habits'));
 }
 
-function createRow(habit, today, statusOf) {
+function createRow(habit, today, statusOf, go) {
   const isCheck = habit.type === 'check';
   const target = targetOn(habit, today);
   const ring = createRing({ size: 58, content: habitIcon(habit.icon, 23) });
@@ -83,7 +83,13 @@ function createRow(habit, today, statusOf) {
   const note = h('button', {
     class: 'icon-btn row-note', type: 'button', onclick: () => openNote(habit, today),
   }, glyph('note', 21));
-  const el = h('div', { class: 'row glass', style: `--hc:var(--c-${habit.colour})` }, main, note);
+  // Session types (Upper, Lower): one button each, so logging is still one tap.
+  const hasTypes = isCheck && habit.variants?.length > 0;
+  const types = hasTypes ? habit.variants.map((variant) => h('button', {
+    class: 'choice', type: 'button', onclick: () => logType(variant),
+  }, variant)) : [];
+  const el = h('div', { class: 'row glass', style: `--hc:var(--c-${habit.colour})` }, main, note,
+    hasTypes && h('div', { class: 'row-types', role: 'group', 'aria-label': `${habit.name} session type` }, types));
 
   const entry = () => state.getEntry(habit.id, today);
   const value = () => entry()?.value ?? 0;
@@ -92,7 +98,12 @@ function createRow(habit, today, statusOf) {
     const done = isComplete(habit, today, entry());
     ring.set(progressOf(habit, today, entry()));
     el.classList.toggle('is-done', done);
-    sub.textContent = subtitle(habit, today, value(), target, done, statusOf(habit).week);
+    const next = hasTypes ? nextVariant(habit, state.entriesFor(habit.id), today) : null;
+    sub.textContent = subtitle(habit, today, entry(), target, done, statusOf(habit).week, next);
+    types.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(done && entry().variant === habit.variants[i]));
+      button.classList.toggle('is-next', !done && habit.variants[i] === next);
+    });
     note.hidden = !entry();
     note.classList.toggle('has-note', Boolean(entry()?.note));
     note.setAttribute('aria-label', `${entry()?.note ? 'Edit' : 'Add'} note for ${habit.name}`);
@@ -105,8 +116,9 @@ function createRow(habit, today, statusOf) {
     showToast(message, { action: 'Undo', onAction: result.undo });
     if (wasLogged && habit.promptForNote && !entry()?.note) openNote(habit, today);
   };
+  const openProgress = () => go('detail', { habitId: habit.id });
   const openPad = () => openNumberPad({
-    habit, target, current: value(),
+    habit, target, current: value(), onProgress: openProgress,
     onSubmit: (total) => {
       const before = value();
       if (total === before) return;
@@ -116,9 +128,19 @@ function createRow(habit, today, statusOf) {
     },
   });
 
+  // Tapping the type already chosen undoes it; tapping the other one switches.
+  const logType = (variant) => {
+    const before = entry();
+    const removing = before?.variant === variant;
+    afterLog(state.setValue(habit.id, today, removing ? 0 : 1, { variant }),
+      removing ? `${habit.name} unticked` : `${habit.name}: ${variant} done`, { wasLogged: !before });
+  };
+
   onPress(main, {
     tap() {
-      if (isCheck) {
+      if (hasTypes && !value()) {
+        logType(nextVariant(habit, state.entriesFor(habit.id), today));
+      } else if (isCheck) {
         const removing = value() > 0;
         afterLog(state.setValue(habit.id, today, removing ? 0 : 1),
           removing ? `${habit.name} unticked` : `${habit.name} done`, { wasLogged: !removing });
@@ -129,17 +151,20 @@ function createRow(habit, today, statusOf) {
           `${habit.name}: ${value()} ${habit.unit}`, { wasLogged: true });
       }
     },
-    hold: isCheck ? null : openPad,
+    hold: isCheck ? openProgress : openPad,
   });
 
   update();
   return { el, update };
 }
 
-function subtitle(habit, today, value, target, done, week) {
+function subtitle(habit, today, entry, target, done, week, next) {
+  const value = entry?.value ?? 0;
   if (habit.type === 'check') {
+    if (done && entry.variant) return `${entry.variant} done${week ? `, ${week.done} of ${week.times}` : ''}`;
     if (done) return 'Done. Tap to undo';
-    if (week) return `${week.done} of ${week.times} this week`;
+    if (week) return `${week.done} of ${week.times} this week${next ? `. Next: ${next}` : ''}`;
+    if (next) return `Next: ${next}`;
     return habit.label || describeSchedule(activeOn(habit, today).schedule);
   }
   const amount = `${value} / ${target} ${habit.unit}`;

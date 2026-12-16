@@ -1,6 +1,8 @@
 // Automatic checks for the date and schedule rules. Open test.html to run them.
 import * as D from './dates.js';
 import * as S from './schedule.js';
+import * as X from './export-notes.js';
+import { migrate } from '../db.js';
 
 const results = [];
 function test(name, fn) {
@@ -167,6 +169,97 @@ export function runTests() {
     const h = habit([[weekly(4), '2026-06-01']]);
     const e = log('2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04');
     equal(S.completionRate(h, e, '2026-06-08', 4).rate, 1);
+  });
+
+  // ---- calendar, overview and export
+
+  test('Calendar months start on a Monday column', () => {
+    const cells = D.monthCells('2026-12-16'); // 1 December 2026 is a Tuesday
+    equal([cells[0], cells[1], cells.length], [null, '2026-12-01', 32]);
+    equal(D.addMonths('2026-01-31', -1), '2025-12-01');
+    equal(D.addMonths('2026-12-05', 1), '2027-01-01');
+    equal(D.formatMonth('2026-12-16'), 'December 2026');
+  });
+  test('Calendar colours each day by the schedule in force that day', () => {
+    const h = seasonal();
+    const state = (d, e) => S.calendarState(h, d, e, '2026-06-18');
+    equal(state('2026-05-31'), 'before');
+    equal(state('2026-06-04'), 'off', 'Thursday, Wed/Fri:');
+    equal(state('2026-06-05'), 'missed', 'Friday, Wed/Fri:');
+    equal(state('2026-06-11'), 'missed', 'Thursday, daily:');
+    equal(state('2026-06-18'), 'off', 'Thursday, reverted:');
+    equal(state('2026-06-04', { value: 1 }), 'done', 'extra day:');
+    equal(state('2026-06-19'), 'future');
+  });
+  test('Calendar: part progress, today, and times per week', () => {
+    const h = habit([[DAILY, '2026-06-01', null, 60]], { type: 'duration' });
+    equal(S.calendarState(h, '2026-06-01', { value: 20 }, '2026-06-03'), 'partial');
+    equal(S.calendarState(h, '2026-06-03', undefined, '2026-06-03'), 'open');
+    equal(S.calendarState(habit([[weekly(3), '2026-06-01']]), '2026-06-02', undefined, '2026-06-03'), 'off');
+  });
+  test('Weekly ring: plans the whole week and ignores extra sessions', () => {
+    equal(S.weekTotals(habit([[WED_FRI, '2026-06-01']]), log('2026-06-02', '2026-06-03'), '2026-06-04'),
+      { done: 1, planned: 2 });
+    equal(S.weekTotals(habit([[weekly(2), '2026-06-01']]), log('2026-06-01', '2026-06-02', '2026-06-03'), '2026-06-04'),
+      { done: 2, planned: 2 });
+  });
+  test('Best and worst day of the week', () => {
+    const h = habit([[WED_FRI, '2026-06-01']]);
+    const e = log('2026-06-03', '2026-06-10', '2026-06-12');
+    equal(S.bestAndWorstDays(h, e, '2026-06-13'), { best: [2], worst: [4] });
+    equal(S.bestAndWorstDays(h, e, '2026-06-10'), null, 'too little history:');
+    e.set('2026-06-05', { value: 1 });
+    equal(S.bestAndWorstDays(h, e, '2026-06-13'), { best: [], worst: [] }, 'all equal:');
+  });
+  test('Notes export: date range, commas, quotes and line breaks', () => {
+    const entries = new Map([
+      ['2026-06-03', { date: '2026-06-03', value: 1, note: 'Said "good", then left\nEarly' }],
+      ['2026-06-02', { date: '2026-06-02', value: 1 }],
+      ['2026-05-01', { date: '2026-05-01', value: 1, note: 'Too old' }],
+    ]);
+    const list = X.entriesBetween(entries, '2026-06-01', '2026-06-30');
+    const h = { name: 'Log', type: 'check', unit: '' };
+    equal(X.notesCsv(h, list),
+      '\uFEFF"Date","Value","Note"\r\n"02/06/2026","1",""\r\n"03/06/2026","1","Said ""good"", then left\nEarly"\r\n');
+    equal(X.notesText(h, list, '2026-06-01', '2026-06-30'),
+      'Log\n01/06/2026 to 30/06/2026\n1 note\n\n03/06/2026 (Done)\nSaid "good", then left\nEarly\n');
+    equal(X.fileSlug('Site learning log!'), 'site-learning-log');
+  });
+
+  // ---- session types (Upper / Lower)
+
+  const training = habit([[weekly(4), '2026-06-01']], { variants: ['Upper', 'Lower'] });
+  const sessions = (list) => new Map(list.map(([date, variant]) => [date, { date, value: 1, ...(variant ? { variant } : {}) }]));
+  test('Upper and Lower take turns, and the week evens out', () => {
+    const next = (list, date) => S.nextVariant(training, sessions(list), date);
+    equal(next([], '2026-06-01'), 'Upper', 'first ever:');
+    equal(next([['2026-06-01', 'Upper']], '2026-06-02'), 'Lower');
+    equal(next([['2026-06-01', 'Upper'], ['2026-06-02', 'Lower']], '2026-06-04'), 'Upper');
+    equal(next([['2026-06-01', 'Upper'], ['2026-06-02', 'Upper'], ['2026-06-03', 'Lower']], '2026-06-04'), 'Lower');
+    equal(next([['2026-06-06', 'Lower'], ['2026-06-07', 'Upper']], '2026-06-08'), 'Lower', 'new week:');
+    equal(next([['2026-06-02', 'Upper']], '2026-06-02'), 'Upper', 'ignores the day itself:');
+  });
+  test('Upper and Lower both count towards 4 a week, as do older unlabelled days', () => {
+    const e = sessions([['2026-06-01', 'Upper'], ['2026-06-02', 'Lower'], ['2026-06-04', 'Upper'], ['2026-06-05']]);
+    equal(S.weekTotals(training, e, '2026-06-06'), { done: 4, planned: 4 });
+    equal(S.streaks(training, e, '2026-06-08').current, 1);
+    equal(S.variantCounts(training, e, '2026-06-01', '2026-06-07'), { Upper: 2, Lower: 1 });
+  });
+  test('Upgrading adds Upper and Lower to Training only, and keeps every entry', () => {
+    const entries = [{ id: 'a:2026-06-01', habitId: 'a', date: '2026-06-01', value: 1, note: 'Squats' }];
+    const out = migrate({
+      habits: [{ id: 'a', name: 'Training', type: 'check' }, { id: 'b', name: 'Prayer', type: 'check' }],
+      entries, settings: { schemaVersion: 1 },
+    });
+    equal(out.habits.map((x) => x.variants ?? null), [['Upper', 'Lower'], null]);
+    equal(out.entries, entries);
+    equal(out.settings.schemaVersion, 2);
+  });
+  test('Notes export includes the session type', () => {
+    const list = [{ date: '2026-06-01', value: 1, variant: 'Upper', note: 'Bench' }, { date: '2026-06-02', value: 1 }];
+    const h = { name: 'Training', type: 'check', unit: '' };
+    equal(X.notesCsv(h, list), '\uFEFF"Date","Value","Session","Note"\r\n"01/06/2026","1","Upper","Bench"\r\n"02/06/2026","1","",""\r\n');
+    equal(X.notesText(h, list, '2026-06-01', '2026-06-02').includes('01/06/2026 (Upper)'), true);
   });
 
   return results;

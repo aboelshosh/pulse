@@ -6,31 +6,48 @@ import * as state from './state.js';
 import { renderToday } from './ui/today.js';
 import { renderOverview } from './ui/overview.js';
 import { renderHabits } from './ui/habits.js';
+import { renderDetail } from './ui/detail.js';
 import { renderSettings } from './ui/settings.js';
 import { openTemplates } from './ui/templates.js';
 
-const SCREENS = { today: renderToday, overview: renderOverview, habits: renderHabits, settings: renderSettings };
+const SCREENS = { today: renderToday, overview: renderOverview, habits: renderHabits, settings: renderSettings, detail: renderDetail };
 const app = document.getElementById('app');
 const tabs = createTabBar((id) => go(id));
-let current = null;
+const pattern = document.getElementById('pattern');
+let current = { id: null, params: {} };
+let tab = 'today'; // the tab a detail screen was opened from, and returns to
 let cleanup = null;
 
-function go(id) {
+function go(id, params = {}) {
   cleanup?.();
-  const root = h('main', { class: 'screen scroll' });
+  if (id !== 'detail') tab = id;
+  current = { id, params };
+  const root = h('main', { class: `screen scroll${id === 'detail' ? ' is-detail' : ''}` });
   app.querySelector('main')?.remove();
   app.prepend(root);
-  cleanup = SCREENS[id](root, { go }) ?? null;
-  current = id;
-  tabs.select(id);
+  tabs.select(tab);
+  applyColour();
+  cleanup = SCREENS[id](root, { go, params, back: () => go(tab) }) ?? null;
+}
+
+/**
+ * The whole app is tinted by one colour, --accent. A habit's own screen swaps
+ * in that habit's colour; css/base.css animates the change both ways.
+ */
+function applyColour() {
+  const habit = current.id === 'detail' && state.getHabit(current.params.habitId);
+  const colour = habit ? habit.colour : state.getSettings().accent;
+  document.documentElement.style.setProperty('--accent', `var(--c-${colour})`);
+  if (habit) pattern.dataset.pattern = habit.pattern;
+  pattern.classList.toggle('is-on', Boolean(habit));
 }
 
 const systemReduce = matchMedia('(prefers-reduced-motion: reduce)');
 function applySettings() {
-  const { accent, motion } = state.getSettings();
+  const { motion } = state.getSettings();
   const reduce = motion === 'reduce' || (motion === 'system' && systemReduce.matches);
   document.documentElement.dataset.motion = reduce ? 'reduce' : 'full';
-  document.documentElement.style.setProperty('--accent', `var(--c-${accent})`);
+  applyColour();
 }
 
 async function start() {
@@ -50,8 +67,8 @@ async function start() {
 
   systemReduce.addEventListener('change', applySettings);
   state.on('settings', applySettings);
-  state.on('habits', () => { if (current === 'today') go('today'); });
-  state.on('day', () => { if (current !== 'settings') go(current); });
+  state.on('habits', () => { if (current.id === 'today') go('today'); else applyColour(); });
+  state.on('day', () => { if (current.id !== 'settings') go(current.id, current.params); });
   state.on('error', () => showToast('That change couldn’t be saved. Close and reopen Pulse, then try again.', { ms: 12000 }));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) state.refreshDay(); });
   setInterval(state.refreshDay, 30000);
